@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THE SECRET SERVICE — Restricted Access</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#e9e3cf;
+    --paper-dim:#d8d0b4;
+    --ink:#161510;
+    --charcoal:#0b0c0a;
+    --panel:#141510;
+    --panel-2:#1b1c15;
+    --khaki:#8f8a63;
+    --redact:#0a0a08;
+    --stamp-red:#7c1d1d;
+    --stamp-red-bright:#a32626;
+    --wire:#3a3b30;
+    --amber: #c9a227;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at 50% -10%, #23241b 0%, var(--charcoal) 55%),
+      var(--charcoal);
+    color:var(--paper);
+    font-family:'IBM Plex Mono', monospace;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* film grain / noise overlay */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    pointer-events:none;
+    z-index:999;
+    opacity:0.05;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    mix-blend-mode:overlay;
+  }
+
+  /* ---------- shared scanline vignette ---------- */
+  .vignette{
+    position:fixed; inset:0; pointer-events:none; z-index:998;
+    box-shadow: inset 0 0 220px rgba(0,0,0,0.75);
+  }
+
+  /* ---------- background atmosphere ---------- */
+  .bg-grid{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(143,138,99,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(143,138,99,0.06) 1px, transparent 1px);
+    background-size:42px 42px;
+    mask-image:radial-gradient(ellipse 70% 60% at 50% 40%, black 0%, transparent 75%);
+  }
+
+  .bg-watermark{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    overflow:hidden;
+    opacity:0.035;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .bg-watermark span{
+    font-family:'Special Elite', monospace;
+    font-size:min(28vw, 340px);
+    white-space:nowrap;
+    color:var(--paper);
+    transform:rotate(-18deg);
+    letter-spacing:0.02em;
+  }
+
+  .scan-sweep{
+    position:fixed; left:0; right:0; height:140px; z-index:997;
+    pointer-events:none;
+    background:linear-gradient(180deg, transparent, rgba(61,220,132,0.05), transparent);
+    animation:sweep 9s linear infinite;
+  }
+  @keyframes sweep{
+    0%{ top:-140px; }
+    100%{ top:100vh; }
+  }
+
+  .hud-corner{
+    position:fixed;
+    width:34px; height:34px;
+    border-color:var(--khaki);
+    opacity:0.5;
+    z-index:996;
+    pointer-events:none;
+  }
+  .hud-corner.tl{ top:18px; left:18px; border-top:1px solid; border-left:1px solid; }
+  .hud-corner.tr{ top:18px; right:18px; border-top:1px solid; border-right:1px solid; }
+  .hud-corner.bl{ bottom:18px; left:18px; border-bottom:1px solid; border-left:1px solid; }
+  .hud-corner.br{ bottom:18px; right:18px; border-bottom:1px solid; border-right:1px solid; }
+
+  h1,h2,h3{ font-family:'Special Elite', 'IBM Plex Mono', monospace; letter-spacing:0.04em; margin:0;}
+
+  /* ================= GATE SCREEN ================= */
+  #gate{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    z-index:10;
+    padding:24px;
+    transition:opacity .6s ease, filter .6s ease;
+  }
+
+  .folder{
+    position:relative;
+    width:min(440px, 100%);
+    background:var(--panel);
+    border:1px solid var(--wire);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,0,0,0.4);
+    padding:38px 34px 32px;
+  }
+
+  .folder::before{
+    /* tab */
+    content:"CLASSIFIED";
+    position:absolute;
+    top:-26px; left:24px;
+    background:var(--khaki);
+    color:#141510;
+    font-family:'IBM Plex Mono';
+    font-weight:700;
+    font-size:11px;
+    letter-spacing:0.18em;
+    padding:6px 14px 5px;
+    clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%);
+  }
+
+  .stamp-corner{
+    position:absolute;
+    top:16px; right:18px;
+    font-size:10px;
+    color:var(--khaki);
+    letter-spacing:0.15em;
+    text-align:right;
+    line-height:1.6;
+    opacity:0.8;
+  }
+
+  .gate-eyebrow{
+    color:var(--stamp-red-bright);
+    font-size:11px;
+    letter-spacing:0.3em;
+    font-weight:600;
+    margin-bottom:12px;
+  }
+
+  .gate-title{
+    font-size:30px;
+    color:var(--paper);
+    line-height:1.15;
+    margin-bottom:32px;
+  }
+
+  .pw-row{
+    display:flex;
+    gap:10px;
+  }
+
+  #pw{
+    flex:1;
+    background:var(--redact);
+    border:1px solid var(--wire);
+    color:var(--paper);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:16px;
+    letter-spacing:0.25em;
+    padding:13px 14px;
+    outline:none;
+  }
+  #pw:focus{ border-color:var(--amber); }
+
+  #enterBtn{
+    background:var(--stamp-red);
+    color:var(--paper);
+    border:1px solid var(--stamp-red-bright);
+    font-family:'IBM Plex Mono', monospace;
+    font-weight:600;
+    font-size:11px;
+    letter-spacing:0.14em;
+    padding:0 18px;
+    cursor:pointer;
+    transition:background .15s ease, transform .1s ease;
+  }
+  #enterBtn:hover{ background:var(--stamp-red-bright); }
+  #enterBtn:active{ transform:translateY(1px); }
+
+  #error-msg{
+    margin-top:14px;
+    font-size:11.5px;
+    color:var(--stamp-red-bright);
+    letter-spacing:0.05em;
+    min-height:16px;
+    opacity:0;
+    transition:opacity .2s ease;
+  }
+  #error-msg.show{ opacity:1; }
+
+  .stamp-approved{
+    position:absolute;
+    border:4px solid var(--stamp-red-bright);
+    color:var(--stamp-red-bright);
+    font-family:'Special Elite';
+    font-size:26px;
+    padding:6px 16px;
+    letter-spacing:0.1em;
+    transform:rotate(-11deg) scale(1.3);
+    opacity:0;
+    pointer-events:none;
+    top:38%; left:50%;
+    translate:-50% -50%;
+    transition:opacity .35s ease, transform .35s ease;
+    background:rgba(20,21,16,0.4);
+  }
+  .stamp-approved.show{
+    opacity:0.92;
+    transform:rotate(-11deg) scale(1);
+  }
+
+  #gate.unlocking{ opacity:0; filter:blur(6px); pointer-events:none; }
+
+  /* ================= MAIN DOSSIER PAGE ================= */
+  #main{
+    position:relative;
+    min-height:100vh;
+    display:none;
+    padding:60px 24px 80px;
+    z-index:5;
+  }
+  #main.show{ display:block; animation:fadeUp .7s ease both; }
+
+  @keyframes fadeUp{
+    from{ opacity:0; transform:translateY(14px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  .header-band{
+    max-width:900px;
+    margin:0 auto 46px;
+    text-align:center;
+    position:relative;
+  }
+
+  .header-band .eyebrow{
+    color:var(--stamp-red-bright);
+    font-size:11px;
+    letter-spacing:0.35em;
+    font-weight:600;
+    margin-bottom:14px;
+  }
+
+  .header-band h1{
+    font-size:clamp(34px, 6vw, 56px);
+    color:var(--paper);
+    text-shadow:0 0 40px rgba(0,0,0,0.6);
+  }
+
+  .header-band .sub{
+    margin-top:14px;
+    color:var(--khaki);
+    font-size:12.5px;
+    letter-spacing:0.08em;
+  }
+
+  .divider{
+    max-width:900px;
+    margin:0 auto 46px;
+    height:1px;
+    background:repeating-linear-gradient(90deg, var(--wire) 0 8px, transparent 8px 14px);
+  }
+
+  .cabinet{
+    max-width:960px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));
+    gap:26px;
+  }
+
+  .tab-card{
+    position:relative;
+    background:var(--panel-2);
+    border:1px solid var(--wire);
+    padding:34px 26px 28px;
+    cursor:pointer;
+    text-decoration:none;
+    color:var(--paper);
+    display:block;
+    transition:transform .18s ease, border-color .18s ease, background .18s ease;
+    overflow:hidden;
+  }
+
+  .tab-card::before{
+    content:attr(data-code);
+    position:absolute;
+    top:-24px; left:22px;
+    background:var(--khaki);
+    color:#141510;
+    font-weight:700;
+    font-size:10px;
+    letter-spacing:0.18em;
+    padding:6px 12px 5px;
+    clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%);
+  }
+
+  .tab-card:hover{
+    transform:translateY(-4px);
+    border-color:var(--amber);
+    background:#20211a;
+  }
+
+  .tab-card .icon{
+    font-size:26px;
+    margin-bottom:18px;
+    opacity:0.85;
+  }
+
+  .tab-card h3{
+    font-size:19px;
+    margin-bottom:10px;
+    color:var(--paper);
+  }
+
+  .tab-card p{
+    font-size:12px;
+    line-height:1.65;
+    color:var(--khaki);
+    margin:0 0 18px;
+  }
+
+  .tab-card .go{
+    font-size:10.5px;
+    letter-spacing:0.16em;
+    color:var(--amber);
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+  }
+
+  .redact-line{
+    display:inline-block;
+    background:var(--redact);
+    height:0.9em;
+    vertical-align:middle;
+    width:60px;
+    margin:0 3px;
+  }
+
+  .status-bar{
+    max-width:960px;
+    margin:60px auto 0;
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    font-size:10px;
+    letter-spacing:0.15em;
+    color:var(--wire);
+    border-top:1px dashed var(--wire);
+    padding-top:18px;
+  }
+
+  .status-bar .dot{
+    display:inline-block;
+    width:7px; height:7px;
+    border-radius:50%;
+    background:#3ddc84;
+    box-shadow:0 0 8px #3ddc84;
+    margin-right:6px;
+  }
+
+  @media (max-width:520px){
+    .folder{ padding:30px 22px 26px; }
+    .pw-row{ flex-direction:column; }
+    #enterBtn{ padding:13px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-watermark"><span>CLASSIFIED</span></div>
+<div class="scan-sweep"></div>
+<div class="hud-corner tl"></div>
+<div class="hud-corner tr"></div>
+<div class="hud-corner bl"></div>
+<div class="hud-corner br"></div>
+<div class="vignette"></div>
+
+<!-- ============ GATE ============ -->
+<div id="gate">
+  <div class="folder" id="folderCard">
+    <div class="stamp-corner">EYES ONLY</div>
+    <div class="gate-eyebrow">RESTRICTED ACCESS</div>
+    <h1 class="gate-title">THE SECRET SERVICE</h1>
+
+    <div class="pw-row">
+      <input type="password" id="pw" placeholder="CLEARANCE CODE" autocomplete="off" spellcheck="false">
+      <button id="enterBtn">VERIFY</button>
+    </div>
+    <div id="error-msg">ACCESS DENIED</div>
+
+    <div class="stamp-approved" id="stampApproved">ACCESS GRANTED</div>
+  </div>
+</div>
+
+<!-- ============ MAIN DOSSIER PAGE ============ -->
+<div id="main">
+  <div class="header-band">
+    <div class="eyebrow">SECURE TERMINAL — CLEARANCE VERIFIED</div>
+    <h1>THE SECRET SERVICE</h1>
+    <div class="sub">SELECT A FILE CATEGORY</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="cabinet">
+    <a class="tab-card" data-code="FILE 01" href="https://drive.google.com/drive/folders/1atfmXbPWaolUvExWv-C2KXvRPRAs3Xqg?usp=drive_link" target="_blank" rel="noopener">
+      <div class="icon">⚠</div>
+      <h3>Threats</h3>
+      <p></p>
+      <span class="go">OPEN FOLDER →</span>
+    </a>
+
+    <a class="tab-card" data-code="FILE 02" href="https://drive.google.com/drive/folders/1wdtRVliq9Cjg-lgYsMLQFaIXZSavP8kL?usp=drive_link" target="_blank" rel="noopener">
+      <div class="icon">🗂</div>
+      <h3>Secret Service Documents</h3>
+      <p></p>
+      <span class="go">OPEN FOLDER →</span>
+    </a>
+
+    <a class="tab-card" data-code="FILE 03" href="https://drive.google.com/drive/folders/1vbtmBJKa-Pu_komrikr31q0fjmKiOmX4?usp=drive_link" target="_blank" rel="noopener">
+      <div class="icon">📋</div>
+      <h3>Player Documents</h3>
+      <p></p>
+      <span class="go">OPEN FOLDER →</span>
+    </a>
+  </div>
+
+  <div class="status-bar">
+    <div><span class="dot"></span>TERMINAL STATUS: ONLINE</div>
+    <div>SESSION CLEARANCE: GRANTED</div>
+  </div>
+</div>
+
+<script>
+  // ====== EDIT THIS TO CHANGE THE PASSWORD ======
+  const PASSWORD = "mrwWINstREak41023";
+  // ================================================
+
+  const gate = document.getElementById('gate');
+  const main = document.getElementById('main');
+  const pw = document.getElementById('pw');
+  const enterBtn = document.getElementById('enterBtn');
+  const errorMsg = document.getElementById('error-msg');
+  const stamp = document.getElementById('stampApproved');
+
+  function tryEnter(){
+    const val = pw.value.trim();
+    if(val.toLowerCase() === PASSWORD.toLowerCase()){
+      errorMsg.classList.remove('show');
+      stamp.classList.add('show');
+      setTimeout(() => {
+        gate.classList.add('unlocking');
+        main.classList.add('show');
+        try{ localStorage.setItem('ss_access','granted'); }catch(e){}
+      }, 650);
+    } else {
+      errorMsg.classList.add('show');
+      pw.value = '';
+      const card = document.getElementById('folderCard');
+      card.style.animation = 'none';
+      requestAnimationFrame(() => {
+        card.style.transition = 'transform .08s ease';
+        card.style.transform = 'translateX(-8px)';
+        setTimeout(() => card.style.transform = 'translateX(8px)', 80);
+        setTimeout(() => card.style.transform = 'translateX(0)', 160);
+      });
+    }
+  }
+
+  enterBtn.addEventListener('click', tryEnter);
+  pw.addEventListener('keydown', (e) => { if(e.key === 'Enter') tryEnter(); });
+
+  // Skip gate if this browser has already unlocked it before
+  try{
+    if(localStorage.getItem('ss_access') === 'granted'){
+      gate.style.display = 'none';
+      main.classList.add('show');
+    }
+  }catch(e){}
+
+  // Magic link: ?code=eagle-01 auto-fills and submits the password
+  try{
+    const params = new URLSearchParams(window.location.search);
+    const linkCode = params.get('code');
+    if(linkCode && localStorage.getItem('ss_access') !== 'granted'){
+      pw.value = linkCode;
+      tryEnter();
+      // clean the code out of the visible URL so it isn't sitting in browser history/bar
+      const cleanUrl = window.location.origin + window.location.pathname;
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
+  }catch(e){}
+</script>
+
+</body>
+</html>
